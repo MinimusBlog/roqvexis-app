@@ -1,0 +1,86 @@
+/* Подвал */
+.footer {
+    padding: 29px 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.footer__inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 184px;
+}
+
+.footer__left {
+    display: flex;
+    align-items: center;
+    gap: 184px;
+}
+
+.footer__right {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+}
+
+.footer__copy {
+    font-family: var(--font-family-mono);
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.footer__up {
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+}
+
+.footer__up:hover {
+    color: var(--text-color);
+}
+
+.footer {
+    padding: 29px 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.footer__inner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 184px;
+}
+
+.footer__left {
+    display: flex;
+    align-items: center;
+    gap: 184px;
+}
+
+.footer__right {
+    display: flex;
+    align-items: center;
+    gap: 32px;
+}
+
+.footer__copy {
+    font-family: var(--font-family-mono);
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.footer__up {
+    font-size: 13px;
+    color: var(--text-muted);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.2s ease;
+}
+
+.footer__up:hover {
+    color: var(--text-color);
+}

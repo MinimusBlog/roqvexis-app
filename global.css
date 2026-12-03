@@ -1,0 +1,44 @@
+@import url(https://fonts.googleapis.com/css?family=Onest:100,200,300,regular,500,600,700,800,900);
+@import url(https://fonts.googleapis.com/css?family=JetBrains+Mono:100,200,300,regular,500,600,700,800,100italic,200italic,300italic,italic,500italic,600italic,700italic,800italic);
+
+:root {
+    --bg-color: #F3F1EC;
+    --text-color: #141413;
+    --text-muted: #6A675F;
+    --border-color: #C1BFBA;
+    --search-bg: #FBFAF7;
+    --avatar-bg: #D9D9D9;
+    --accent-underline: #3558FF;
+    --font-family: 'Onest', sans-serif;
+    --font-family-mono: 'JetBrains Mono', monospace;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background-color: var(--bg-color);
+    color: var(--text-color);
+    font-family: var(--font-family);
+}
+
+.main {
+    flex: 1;
+}
+
+.container {
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 0 120px;
+}
