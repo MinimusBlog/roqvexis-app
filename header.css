@@ -1,115 +1,115 @@
-/* Шапка */
-.header {
-    padding: 29px 0;
-}
-
 .header__inner {
     display: flex;
+    min-height: 100px;
+    align-items: center;
     justify-content: space-between;
-    align-items: center;
-    gap: 184px;
+    gap: 16px;
 }
-
-.header__left {
-    display: flex;
-    align-items: center;
-    gap: 184px;
-}
-
 .logo {
+    width: fit-content;
+    color: var(--text-color);
     font-size: 24px;
     font-weight: 700;
-    color: var(--text-color);
+    line-height: 31px;
     text-decoration: none;
-    letter-spacing: 0.2em;
     white-space: nowrap;
 }
-
 .nav__list {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 4px 32px;
+    margin: 0;
+    padding: 0;
     list-style: none;
-    gap: 32px;
 }
-
 .nav__link {
+    display: block;
+    color: var(--text-muted);
     font-size: 18px;
     font-weight: 400;
-    color: var(--text-muted);
+    line-height: 23px;
     text-decoration: none;
     white-space: nowrap;
-    transition: color 0.2s ease;
 }
-
-.nav__link:hover {
-    color: var(--text-color);
-}
-
+.nav__link--account { font-size: 16px; }
+.nav__link:hover, .nav__link--active { color: var(--text-color); }
 .nav__link--active {
-    color: var(--text-color);
     text-decoration: underline;
     text-decoration-color: var(--accent-underline);
-    text-underline-offset: 4px;
+    text-underline-offset: 3px;
     text-decoration-thickness: 1.5px;
 }
-
 .header__right {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
+    justify-content: flex-end;
     gap: 32px;
 }
-
-.search-button {
+.search-form {
     display: flex;
+    min-width: 0;
     align-items: center;
     gap: 10px;
-    width: 240px;
-    padding: 9px 14px;
-    background-color: var(--search-bg);
+    padding-inline: 12px;
     border: 1px solid var(--border-color);
-    border-radius: 8px;
-    font-family: var(--font-family);
-    font-size: 13px;
+    border-radius: 6px;
+    background: var(--surface);
     color: var(--text-muted);
-    white-space: nowrap;
-    cursor: pointer;
-    transition: border-color 0.2s ease;
 }
-
-.search-button:hover {
-    border-color: #B8B5AC;
-}
-
-.theme-toggle {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
+.search-form:focus-within { outline: 2px solid var(--accent-color); outline-offset: 2px; }
+.search-form input {
+    width: 100%;
+    min-width: 0;
+    min-height: 100%;
+    padding: 0;
+    border: 0;
+    outline: none;
     background: transparent;
-    border: none;
-    border-radius: 50%;
     color: var(--text-color);
-    cursor: pointer;
-    transition: background-color 0.2s ease;
+    font: 400 12px / 15px var(--font-family);
 }
-
-.theme-toggle:hover {
-    background-color: rgba(0, 0, 0, 0.05);
-}
-
-.avatar {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 38px;
-    height: 38px;
+.search-form input::placeholder { color: var(--text-muted); }
+.search-form--header { width: 240px; height: 32px; }
+.theme-toggle, .avatar, .search-shortcut {
+    display: grid;
+    width: 42px;
+    height: 42px;
     flex-shrink: 0;
-    background-color: var(--avatar-bg);
+    place-items: center;
+    padding: 0;
+    border: 0;
     border-radius: 50%;
-    font-size: 14px;
-    font-weight: 500;
+    background: transparent;
     color: var(--text-color);
-    text-decoration: none;
+}
+.theme-toggle { width: 24px; }
+.theme-toggle:hover, .avatar:hover, .search-shortcut:hover { outline: 1px solid var(--border-color); }
+.avatar { background: var(--avatar-bg); font-size: 14px; font-weight: 500; text-decoration: none; }
+.theme-toggle__sun, [data-theme="dark"] .theme-toggle__moon, .search-shortcut { display: none; }
+[data-theme="dark"] .theme-toggle__sun { display: block; }
+
+@media (min-width: 90rem) {
+    .header__right { margin-inline-end: -8px; }
+}
+@media (max-width: 68rem) {
+    .header__right { gap: 10px; }
+    .search-form--header { display: none; }
+    .search-shortcut { display: grid; }
+    .theme-toggle { width: 42px; }
+}
+
+@media (max-width: 46rem) {
+    .header__inner {
+        display: grid;
+        min-height: 0;
+        grid-template-columns: minmax(0, 1fr) auto;
+        padding-block: 10px;
+        gap: 6px 12px;
+    }
+    .header .nav { grid-area: 2 / 1 / 3 / -1; }
+    .header .nav__list { column-gap: clamp(.65rem, 4vw, 1.6rem); }
+    .header .nav__link { padding-block: 4px; font-size: 15px; }
+    .header__right { grid-area: 1 / 2 / 2 / 3; }
 }

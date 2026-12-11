@@ -1,69 +1,154 @@
-<!DOCTYPE html>
-<html lang="ru">
-
+<!doctype html>
+<html lang="ru" data-theme="light">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Roqvexis</title>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Roqvexis — рабочая панель для анализа правовых документов и база нормативных актов.">
+    <title>Roqvexis — анализ правовых документов</title>
     <link rel="stylesheet" href="global.css">
     <link rel="stylesheet" href="header.css">
-    <link rel="stylesheet" href="footer.css">
+    <link rel="stylesheet" href="pages.css">
+    <script defer src="app.js"></script>
 </head>
-
-<body>
-    <header class="header" id="top">
+<body id="top">
+    <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+        <symbol id="icon-upload" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M5 15v4a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-4"/></symbol>
+        <symbol id="icon-moon" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></symbol>
+        <symbol id="icon-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42m0-14.14-1.42 1.42m-11.3 11.3-1.42 1.42"/></symbol>
+    </svg>
+    <a class="skip-link" href="#content">Перейти к содержимому</a>
+    <header class="header">
         <div class="container header__inner">
-            <div class="header__left">
-                <a href="#" class="logo">Roqvexis</a>
-                <nav class="nav">
-                    <ul class="nav__list">
-                        <li><a href="" class="nav__link nav__link--active">Главная</a></li>
-                        <li><a href="" class="nav__link">База знаний</a></li>
-                        <li><a href="" class="nav__link">Личный кабинет</a></li>
-                    </ul>
-                </nav>
-            </div>
+            <a href="#top" class="logo">Roqvexis</a>
+            <nav class="nav" aria-label="Основная навигация">
+                <ul class="nav__list">
+                    <li><a href="#top" class="nav__link nav__link--active" aria-current="location">Главная</a></li>
+                    <li><a href="#knowledge" class="nav__link">База знаний</a></li>
+                    <li><a href="https://roqvexis.ru/login" class="nav__link nav__link--account">Личный кабинет</a></li>
+                </ul>
+            </nav>
             <div class="header__right">
-                <button class="search-button">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                    <span>Поиск по базе знаний</span>
+                <form class="search-form search-form--header" role="search" aria-label="Поиск с главной" action="#knowledge">
+                    <label class="sr-only" for="header-query">Поиск по базе знаний</label>
+                    <svg class="icon" aria-hidden="true" width="16" height="16"><use href="#icon-search"/></svg>
+                    <input type="search" id="header-query" name="q" placeholder="Поиск по базе знаний">
+                </form>
+                <a class="search-shortcut" href="#knowledge" aria-label="Поиск по базе знаний">
+                    <svg class="icon" aria-hidden="true" width="19" height="19"><use href="#icon-search"/></svg>
+                </a>
+                <button class="theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false">
+                    <svg class="icon theme-toggle__moon" aria-hidden="true" width="22" height="22"><use href="#icon-moon"/></svg>
+                    <svg class="icon theme-toggle__sun" aria-hidden="true" width="22" height="22"><use href="#icon-sun"/></svg>
                 </button>
-                <button class="theme-toggle" type="button" aria-label="Переключить тему">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                        stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
-                    </svg>
-                </button>
-                <a href="#" class="avatar" aria-label="Профиль">К</a>
+                <a href="https://roqvexis.ru/login" class="avatar" aria-label="Открыть личный кабинет">К</a>
             </div>
         </div>
     </header>
 
-    <main class="main">
+    <main class="main" id="content" tabindex="-1">
+        <section class="container dashboard" aria-labelledby="dashboard-title">
+            <div class="dashboard__heading">
+                <h1 id="dashboard-title">Добрый день, Константин</h1>
+                <button class="button button--primary" type="button" data-pick-file>
+                    <svg class="icon" aria-hidden="true" width="16" height="16"><use href="#icon-upload"/></svg>
+                    Новый анализ
+                </button>
+            </div>
+            <div class="dashboard__cards">
+                <section class="upload" aria-labelledby="upload-title">
+                    <div class="upload__heading">
+                        <h2 id="upload-title">Загрузить документ</h2>
+                        <span class="upload__types">PDF · DOC/DOCX · TXT</span>
+                    </div>
+                    <div class="upload__zone">
+                        <span class="upload__mark">
+                            <svg class="icon" aria-hidden="true" width="20" height="20"><use href="#icon-upload"/></svg>
+                        </span>
+                        <p class="upload__prompt">Перетащите файл сюда</p>
+                        <p class="upload__hint" id="upload-hint">или выберите на устройстве, до 50 МБ</p>
+                        <ul class="upload__formats" aria-label="Поддерживаемые форматы">
+                            <li>.pdf</li><li>.docx</li><li>.txt</li>
+                        </ul>
+                        <input class="sr-only" tabindex="-1" aria-hidden="true" type="file" id="file-input" accept=".pdf,.doc,.docx,.txt">
+                        <button class="button button--file" type="button" data-pick-file aria-describedby="upload-hint">Выбрать файл</button>
+                    </div>
+                    <p class="upload__message" role="status" hidden></p>
+                    <button class="upload__clear" type="button" hidden>Убрать файл</button>
+                </section>
+
+                <section class="graph" aria-labelledby="graph-title">
+                    <div class="graph__heading">
+                        <h2 id="graph-title">Семантические связи</h2>
+                        <span class="graph__document">Договор №214/2026</span>
+                    </div>
+                    <div class="graph__plot">
+                        <canvas class="graph__lines" width="732" height="416" aria-hidden="true"></canvas>
+                        <button type="button" class="graph__node" data-node="civil" style="--x: 3.3%; --y: 19.2%" aria-pressed="false" aria-label="Гражданский кодекс РФ, статья 421"><span>ГК РФ, ст. 421</span></button>
+                        <button type="button" class="graph__node" data-node="law" style="--x: 70.2%; --y: 8.7%" aria-pressed="false" aria-label="Гражданский кодекс РФ, статья 450"><span>ГК РФ, ст. 450</span></button>
+                        <button type="button" class="graph__node graph__node--document" data-node="contract" style="--x: 29%; --y: 44.2%" aria-pressed="false"><span>Договор №214</span></button>
+                        <button type="button" class="graph__node" data-node="clause" style="--x: 14.2%; --y: 87%" aria-pressed="false" aria-label="Пункт 3.1 договора"><span>п. 3.1</span></button>
+                        <button type="button" class="graph__node graph__node--conflict" data-node="conflict" style="--x: 53.6%; --y: 94.7%" aria-pressed="false" aria-label="Потенциальное противоречие, пункт 6.4"><span>п. 6.4</span></button>
+                    </div>
+                    <div class="graph__footer">
+                        <p class="graph__hint" aria-live="polite">Наведите на узел, чтобы увидеть связи</p>
+                        <ul class="graph__legend" aria-label="Обозначения">
+                            <li><span></span>Выбранный граф</li>
+                            <li><span class="graph__legend-dot--document"></span>Анализируемый документ</li>
+                            <li><span class="graph__legend-dot--conflict"></span>Противоречие</li>
+                        </ul>
+                    </div>
+                </section>
+            </div>
+
+            <section class="metrics" aria-label="Демонстрационные показатели">
+                <article class="metrics__item">
+                    <h2>Документов в работе</h2>
+                    <p class="metrics__value">1 562</p>
+                    <p class="metrics__caption metrics__caption--accent">+47 за неделю</p>
+                    <canvas class="metrics__chart" width="644" height="150" data-chart="documents" aria-hidden="true"></canvas>
+                </article>
+                <article class="metrics__item">
+                    <h2>Противоречия</h2>
+                    <p class="metrics__value metrics__value--alert">37</p>
+                    <p class="metrics__caption">выявлено в 12 документах</p>
+                    <canvas class="metrics__chart" width="686" height="150" data-chart="conflicts" aria-hidden="true"></canvas>
+                </article>
+                <article class="metrics__item">
+                    <h2>Уверенность модели</h2>
+                    <p class="metrics__value">94,2%</p>
+                    <p class="metrics__caption metrics__caption--accent">средняя по неделе</p>
+                    <canvas class="metrics__chart" width="686" height="150" data-chart="confidence" aria-hidden="true"></canvas>
+                </article>
+            </section>
+        </section>
+
+        <section class="container knowledge" id="knowledge" aria-labelledby="knowledge-title">
+            <div class="knowledge__heading">
+                <h2 id="knowledge-title">База знаний</h2>
+                <form class="search-form search-form--knowledge" role="search" aria-label="Поиск нормативных актов">
+                    <label class="sr-only" for="knowledge-query">Поиск по базе знаний</label>
+                    <svg class="icon" aria-hidden="true" width="16" height="16"><use href="#icon-search"/></svg>
+                    <input type="search" id="knowledge-query" placeholder="Поиск по базе знаний" autocomplete="off">
+                </form>
+            </div>
+            <h3 id="categories-title">Нормативные акты</h3>
+            <div class="knowledge__filters" role="group" aria-labelledby="categories-title">
+                <button class="chip" type="button" data-category="all" aria-pressed="true">Все</button>
+                <button class="chip" type="button" data-category="codex" aria-pressed="false">Кодексы</button>
+                <button class="chip" type="button" data-category="law" aria-pressed="false">Федеральные законы</button>
+                <button class="chip" type="button" data-category="decree" aria-pressed="false">Постановления</button>
+                <button class="chip" type="button" data-category="order" aria-pressed="false">Приказы</button>
+            </div>
+            <p class="knowledge__status" role="status" hidden></p>
+            <ul class="knowledge__list" hidden>
+                <li data-act="codex"><p>Кодекс · 30.11.1994 · № 51-ФЗ</p><a href="https://pravo.gov.ru/proxy/ips/?docbody=&amp;nd=102033239">Гражданский кодекс Российской Федерации, часть первая</a></li>
+                <li data-act="law"><p>Федеральный закон · 27.07.2006 · № 152-ФЗ</p><a href="https://www.consultant.ru/document/cons_doc_LAW_61801/">О персональных данных</a></li>
+                <li data-act="decree"><p>Постановление Правительства РФ · 01.11.2012 · № 1119</p><a href="https://www.consultant.ru/document/cons_doc_LAW_137356/">О требованиях к защите персональных данных в информационных системах</a></li>
+                <li data-act="order"><p>Приказ ФСТЭК России · 18.02.2013 · № 21</p><a href="https://www.consultant.ru/document/cons_doc_LAW_146520/">О мерах по обеспечению безопасности персональных данных</a></li>
+            </ul>
+        </section>
     </main>
 
-    <footer class="footer">
-        <div class="container footer__inner">
-            <div class="footer__left">
-                <a href="#" class="logo">Roqvexis</a>
-                <nav class="footer__nav" aria-label="Навигация в подвале">
-                    <ul class="nav__list">
-                        <li><a href="" class="nav__link">О проекте</a></li>
-                        <li><a href="" class="nav__link">Контакты</a></li>
-                        <li><a href="" class="nav__link">Конфиденциальность</a></li>
-                    </ul>
-                </nav>
-            </div>
-            <div class="footer__right">
-                <span class="footer__copy">© 2026 Roqvexis</span>
-                <a href="#top" class="footer__up">Наверх ↑</a>
-            </div>
-        </div>
-    </footer>
 </body>
-
 </html>
