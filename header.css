@@ -113,3 +113,31 @@
     .header .nav__link { padding-block: 4px; font-size: 15px; }
     .header__right { grid-area: 1 / 2 / 2 / 3; }
 }
+
+@media (max-width: 75rem) {
+    .header .nav__list {
+        column-gap: 16px;
+    }
+}
+
+@media (min-width: 68.01rem) and (max-width: 75rem) {
+    .header__right {
+        gap: 16px;
+    }
+}
+
+@media (max-width: 46rem) {
+    .header .nav__list {
+        column-gap: clamp(.65rem, 4vw, 1.6rem);
+    }
+}
+
+@media (max-width: 26rem) {
+    .header .nav__list {
+        column-gap: .5rem;
+    }
+
+    .header .nav__link {
+        font-size: 13.5px;
+    }
+}

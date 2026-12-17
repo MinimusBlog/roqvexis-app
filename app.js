@@ -241,7 +241,7 @@ headerForm.addEventListener("submit", (event) => {
 
 const pageLinks = document.querySelectorAll(".header .nav__link[href^='#']");
 function syncNavigation() {
-    const section = location.hash === "#knowledge" ? "#knowledge" : "#top";
+    const section = ["#knowledge", "#about"].includes(location.hash) ? location.hash : "#top";
     for (const link of pageLinks) {
         const active = link.hash === section;
         link.classList.toggle("nav__link--active", active);
