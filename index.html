@@ -5,11 +5,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description"
-        content="Roqvexis — рабочая панель для анализа правовых документов и база нормативных актов.">
+        content="Сравните два правовых документа, найдите возможные противоречия и проследите связи с нормами права. Поиск по базе нормативных актов Roqvexis.">
     <title>Roqvexis — анализ правовых документов</title>
     <link rel="stylesheet" href="global.css">
     <link rel="stylesheet" href="header.css">
     <link rel="stylesheet" href="pages.css">
+    <script defer src="access.js"></script>
     <script defer src="app.js"></script>
 </head>
 
@@ -40,7 +41,7 @@
                     <li><a href="#top" class="nav__link nav__link--active" aria-current="location">Главная</a></li>
                     <li><a href="#knowledge" class="nav__link">База знаний</a></li>
                     <li><a href="#about" class="nav__link">О нас</a></li>
-                    <li><a href="https://roqvexis.ru/login" class="nav__link nav__link--account">Личный кабинет</a></li>
+                    <li><button type="button" class="nav__link nav__link--account" data-account>Личный кабинет</button></li>
                 </ul>
             </nav>
             <div class="header__right">
@@ -65,7 +66,12 @@
                         <use href="#icon-sun" />
                     </svg>
                 </button>
-                <a href="https://roqvexis.ru/login" class="avatar" aria-label="Открыть личный кабинет">К</a>
+                <button type="button" class="avatar" data-account aria-label="Открыть личный кабинет">
+                    <svg class="icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24">
+                        <circle cx="12" cy="8" r="4" />
+                        <path d="M4 21a8 8 0 0 1 16 0" />
+                    </svg>
+                </button>
             </div>
         </div>
     </header>
@@ -73,7 +79,10 @@
     <main class="main" id="content" tabindex="-1">
         <section class="container dashboard" aria-labelledby="dashboard-title">
             <div class="dashboard__heading">
-                <h1 id="dashboard-title">Добрый день, Константин</h1>
+                <div>
+                    <h1 id="dashboard-title">Анализ правовых документов</h1>
+                    <p class="dashboard__lead">Сравните два документа и найдите возможные противоречия в их условиях.</p>
+                </div>
                 <button class="button button--primary" type="button" data-pick-file>
                     <svg class="icon" aria-hidden="true" width="16" height="16">
                         <use href="#icon-upload" />
@@ -84,7 +93,7 @@
             <div class="dashboard__cards">
                 <section class="upload" aria-labelledby="upload-title">
                     <div class="upload__heading">
-                        <h2 id="upload-title">Загрузить документ</h2>
+                        <h2 id="upload-title">Загрузить документы</h2>
                         <span class="upload__types">PDF · DOC/DOCX · TXT</span>
                     </div>
                     <div class="upload__zone">
@@ -93,26 +102,24 @@
                                 <use href="#icon-upload" />
                             </svg>
                         </span>
-                        <p class="upload__prompt">Перетащите файл сюда</p>
-                        <p class="upload__hint" id="upload-hint">или выберите на устройстве, до 50 МБ</p>
+                        <p class="upload__prompt">Перетащите сюда два файла</p>
+                        <p class="upload__hint" id="upload-hint">до 50 МБ каждый</p>
                         <ul class="upload__formats" aria-label="Поддерживаемые форматы">
                             <li>.pdf</li>
+                            <li>.doc</li>
                             <li>.docx</li>
                             <li>.txt</li>
                         </ul>
-                        <input class="sr-only" tabindex="-1" aria-hidden="true" type="file" id="file-input"
-                            accept=".pdf,.doc,.docx,.txt">
                         <button class="button button--file" type="button" data-pick-file
-                            aria-describedby="upload-hint">Выбрать файл</button>
+                            aria-describedby="upload-hint">Выбрать файлы</button>
                     </div>
-                    <p class="upload__message" role="status" hidden></p>
-                    <button class="upload__clear" type="button" hidden>Убрать файл</button>
+                    <p class="upload__note">Для анализа нужны аккаунт и подписка.</p>
                 </section>
 
                 <section class="graph" aria-labelledby="graph-title">
                     <div class="graph__heading">
                         <h2 id="graph-title">Семантические связи</h2>
-                        <span class="graph__document">Договор №214/2026</span>
+                        <span class="graph__document">Пример · Договор №214/2026</span>
                     </div>
                     <div class="graph__plot">
                         <canvas class="graph__lines" width="732" height="416" aria-hidden="true"></canvas>
@@ -131,7 +138,10 @@
                             aria-label="Потенциальное противоречие, пункт 6.4"><span>п. 6.4</span></button>
                     </div>
                     <div class="graph__footer">
-                        <p class="graph__hint" aria-live="polite">Наведите на узел, чтобы увидеть связи</p>
+                        <div class="graph__tools">
+                            <p class="graph__hint" aria-live="polite">Выберите узел, чтобы увидеть связи</p>
+                            <button type="button" class="text-action" id="open-graph">Открыть граф ↗</button>
+                        </div>
                         <ul class="graph__legend" aria-label="Обозначения">
                             <li><span></span>Выбранный граф</li>
                             <li><span class="graph__legend-dot--document"></span>Анализируемый документ</li>
@@ -141,6 +151,7 @@
                 </section>
             </div>
 
+            <p class="metrics__label">Пример статистики за неделю</p>
             <section class="metrics" aria-label="Демонстрационные показатели">
                 <article class="metrics__item">
                     <h2>Документов в работе</h2>
@@ -185,23 +196,26 @@
                 <button class="chip" type="button" data-category="decree" aria-pressed="false">Постановления</button>
                 <button class="chip" type="button" data-category="order" aria-pressed="false">Приказы</button>
             </div>
-            <p class="knowledge__status" role="status" hidden></p>
-            <ul class="knowledge__list" hidden>
-                <li data-act="codex">
+            <div class="knowledge__summary">
+                <p class="knowledge__status" role="status"></p>
+                <button type="button" class="text-action" id="reset-search" hidden>Сбросить фильтры</button>
+            </div>
+            <ul class="knowledge__list">
+                <li data-act="codex" data-keywords="ГК РФ ГКРФ 51ФЗ">
                     <p>Кодекс · 30.11.1994 · № 51-ФЗ</p><a
                         href="https://pravo.gov.ru/proxy/ips/?docbody=&amp;nd=102033239">Гражданский кодекс Российской
                         Федерации, часть первая</a>
                 </li>
-                <li data-act="law">
+                <li data-act="law" data-keywords="152ФЗ ПДн">
                     <p>Федеральный закон · 27.07.2006 · № 152-ФЗ</p><a
                         href="https://www.consultant.ru/document/cons_doc_LAW_61801/">О персональных данных</a>
                 </li>
-                <li data-act="decree">
+                <li data-act="decree" data-keywords="ПП РФ ПДн">
                     <p>Постановление Правительства РФ · 01.11.2012 · № 1119</p><a
                         href="https://www.consultant.ru/document/cons_doc_LAW_137356/">О требованиях к защите
                         персональных данных в информационных системах</a>
                 </li>
-                <li data-act="order">
+                <li data-act="order" data-keywords="ПДн">
                     <p>Приказ ФСТЭК России · 18.02.2013 · № 21</p><a
                         href="https://www.consultant.ru/document/cons_doc_LAW_146520/">О мерах по обеспечению
                         безопасности персональных данных</a>
@@ -237,6 +251,15 @@
         </section>
     </main>
 
+    <dialog class="workspace" aria-labelledby="workspace-title">
+        <div class="workspace__heading">
+            <h2 id="workspace-title" tabindex="-1"></h2>
+            <button type="button" class="workspace__close" aria-label="Закрыть окно">×</button>
+        </div>
+        <p id="workspace-status" role="status" aria-live="polite"></p>
+        <div id="workspace-content"></div>
+        <div class="workspace__actions"></div>
+    </dialog>
 </body>
 
 </html>
