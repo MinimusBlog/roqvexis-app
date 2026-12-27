@@ -33,45 +33,211 @@ const graphEdge = palette.getPropertyValue("--graph-edge").trim();
 const graphHighlight = palette.getPropertyValue("--graph-document").trim();
 const graphConflict = palette.getPropertyValue("--graph-conflict").trim();
 
-const fileInput = document.querySelector("#file-input");
+const dialog = document.querySelector(".workspace");
+const title = document.querySelector("#workspace-title");
+const statusLine = document.querySelector("#workspace-status");
+const content = document.querySelector("#workspace-content");
+const actions = document.querySelector(".workspace__actions");
 const dropZone = document.querySelector(".upload__zone");
-const fileMessage = document.querySelector(".upload__message");
-const clearFile = document.querySelector(".upload__clear");
-const allowedExtension = /\.(pdf|docx?|txt)$/i;
-const maxFileSize = 50_000_000;
+const offline = location.protocol === "file:";
+const apiBase = offline || location.hostname.endsWith(".github.io") ? "https://roqvexis.ru" : "";
+let operation;
 
-function showFileMessage(message, isError = false) {
-    fileMessage.hidden = !message;
-    fileMessage.textContent = message;
-    fileMessage.classList.toggle("upload__message--error", isError);
-    clearFile.hidden = !message || isError;
+function closeWorkspace() {
+    operation?.abort();
+    dialog.close();
+    content.replaceChildren();
+    actions.replaceChildren();
+    statusLine.textContent = "";
 }
 
-function selectFile(files) {
-    if (!files.length) return;
-
-    const file = files[0];
-    if (files.length > 1) {
-        showFileMessage("Выберите один документ.", true);
-    } else if (!allowedExtension.test(file.name)) {
-        showFileMessage("Выберите файл PDF, DOC, DOCX или TXT.", true);
-    } else if (file.size > maxFileSize || file.size === 0) {
-        showFileMessage(file.size === 0 ? "Файл пуст." : "Размер файла превышает 50 МБ.", true);
-    } else {
-        const size = new Intl.NumberFormat("ru", { maximumFractionDigits: 1 }).format(file.size / 1000);
-        const sizeLabel = file.size < 1000 ? `${file.size} Б` : `${size} КБ`;
-        showFileMessage(`Выбран файл «${file.name}» (${sizeLabel}). В демоверсии файл остаётся на устройстве.`);
-    }
-    fileInput.value = "";
-}
-
-document.querySelectorAll("[data-pick-file]").forEach((button) => {
-    button.addEventListener("click", () => fileInput.click());
+dialog.querySelector(".workspace__close").addEventListener("click", closeWorkspace);
+dialog.addEventListener("cancel", (event) => {
+    event.preventDefault();
+    closeWorkspace();
 });
-fileInput.addEventListener("change", () => selectFile(fileInput.files));
-clearFile.addEventListener("click", () => {
-    showFileMessage("");
-    dropZone.querySelector("button").focus();
+window.addEventListener("pagehide", closeWorkspace);
+
+function panel(heading, message) {
+    title.textContent = heading;
+    statusLine.textContent = message;
+    content.replaceChildren();
+    actions.replaceChildren();
+    if (!dialog.open) dialog.showModal();
+    title.focus();
+}
+
+function action(label, callback, primary = false, parent = actions) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = primary ? "button button--primary" : "text-action";
+    button.textContent = label;
+    button.addEventListener("click", callback);
+    parent.append(button);
+    return button;
+}
+
+function redirectPrompt(guest, signal) {
+    const target = apiBase + (guest ? "/login" : "/payment");
+    panel(guest ? "Войдите в Roqvexis" : "Нужна подписка", guest
+        ? "Вы не авторизованы или сессия истекла. Через несколько секунд откроется страница входа и регистрации."
+        : "У вас нет действующей подписки. Через несколько секунд откроется страница оплаты.");
+    action("Остаться на сайте", closeWorkspace);
+    const go = () => {
+        clearTimeout(timer);
+        location.assign(target);
+    };
+    action(guest ? "Войти или зарегистрироваться" : "Перейти к оплате", go, true);
+    const timer = setTimeout(go, 3000);
+    signal.addEventListener("abort", () => clearTimeout(timer), { once: true });
+}
+
+// Recheck before each protected operation, including after a file picker or confirmation.
+async function withAccess(task, owner, processing = false) {
+    operation?.abort();
+    operation = new AbortController();
+    const { signal } = operation;
+    if (offline) {
+        panel("Войдите в Roqvexis", "В локальной копии нет доступа к аккаунту. Для работы с документами откройте сайт Roqvexis.");
+        action("Закрыть", closeWorkspace);
+        action("Открыть сайт", () => location.assign(apiBase), true);
+        return;
+    }
+    const api = createApi(apiBase, signal);
+    let checking = true;
+    panel("Проверяем доступ", "Проверяем сессию и подписку…");
+    try {
+        const user = await api.authorize(owner);
+        signal.throwIfAborted();
+        checking = false;
+        await task(api, user, signal);
+    } catch (error) {
+        if (signal.aborted) return;
+        if (error instanceof AccessError) {
+            if (error.message === "changed") {
+                panel("Аккаунт изменился", "Вернитесь на главную и начните заново.");
+                action("Закрыть", closeWorkspace);
+            } else {
+                redirectPrompt(error.message === "guest", signal);
+            }
+            return;
+        }
+        panel(checking ? "Не удалось проверить доступ" : "Не удалось выполнить запрос",
+            processing && !checking ? "Проверьте историю анализов перед повторной отправкой документов."
+                : "Сервис сейчас недоступен. Проверьте соединение и попробуйте ещё раз.");
+        action("Закрыть", closeWorkspace);
+        if (apiBase) action("Открыть Roqvexis", () => location.assign(apiBase), true);
+        else if (checking) action("Повторить", () => withAccess(task, owner, processing), true);
+        else action("Открыть историю", () => withAccess(historyPanel), true);
+    }
+}
+
+function row(label) {
+    const item = document.createElement("div");
+    item.className = "workspace__row";
+    const text = document.createElement("span");
+    text.textContent = label;
+    item.append(text);
+    content.append(item);
+    return item;
+}
+
+function filePanel(owner, selected = []) {
+    const invalid = checkFiles(selected);
+    const files = invalid ? [] : selected;
+    panel("Новый анализ", invalid || (files.length === 2
+        ? "Проверьте выбранные файлы. Они будут отправлены на сервер после нажатия «Сравнить»."
+        : "Выберите два документа в формате PDF, DOC, DOCX или TXT до 50 МБ каждый."));
+    files.forEach((file, i) => {
+        const item = row(file.name);
+        action("Убрать", () => filePanel(owner, files.filter((_, n) => n !== i)), false, item)
+            .setAttribute("aria-label", "Убрать " + file.name);
+    });
+    if (files.length === 2) {
+        action("Отмена", closeWorkspace);
+        const submit = (api, user, signal) => processFiles(api, files, signal);
+        action("Сравнить", () => withAccess(submit, owner, true), true);
+        return;
+    }
+
+    const input = document.createElement("input");
+    input.type = "file";
+    input.hidden = true;
+    input.multiple = !files.length;
+    input.accept = ".pdf,.doc,.docx,.txt";
+    input.addEventListener("change", () => {
+        const next = files.concat(Array.from(input.files));
+        const error = checkFiles(next);
+        input.value = "";
+        if (error) statusLine.textContent = error;
+        else filePanel(owner, next);
+    });
+    content.append(input);
+    action(files.length ? "Добавить второй файл" : "Выбрать файлы", () => input.click(), true);
+}
+
+async function processFiles(api, files, signal) {
+    panel("Сравниваем документы", "Это может занять несколько минут. Оставьте окно открытым.");
+    const body = new FormData();
+    files.forEach((file, i) => body.append("file" + (i + 1), file));
+    const response = await api.request("/process", { method: "POST", body });
+    const blob = await response.blob();
+    signal.throwIfAborted();
+    if (!blob.size) throw new Error("Missing report");
+    const extension = { "application/json": "json", "application/pdf": "pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+        "text/plain": "txt", "application/zip": "zip" }[blob.type.split(";")[0]] || "bin";
+    panel("Отчёт готов", "Скачайте результат сравнения документов.");
+    const download = document.createElement("a");
+    download.className = "button button--primary";
+    download.href = URL.createObjectURL(blob);
+    download.download = "Roqvexis." + extension;
+    download.textContent = "Скачать отчёт";
+    signal.addEventListener("abort", () => URL.revokeObjectURL(download.href), { once: true });
+    actions.append(download);
+}
+
+// The schema for history entries isn't specified. Never use a row index as a request ID.
+async function historyPanel(api, user, signal) {
+    panel("История анализов", "Загружаем историю…");
+    const result = await (await api.request("/requests_history")).json();
+    signal.throwIfAborted();
+    const records = Array.isArray(result) ? result : result?.history ?? result?.requests;
+    if (!Array.isArray(records)) throw new Error("Unknown history format");
+    panel("Личный кабинет", records.length ? "История анализов" : "У вас пока нет анализов.");
+    for (const record of records) {
+        const id = record?.request_id ?? record?.id;
+        const valid = /^\d+$/.test(String(id));
+        const name = record?.title || [record?.file1, record?.file2].filter(Boolean).join(" и ");
+        const label = name || (valid ? "Анализ №" + id : "Анализ");
+        const item = row(label);
+        if (!valid) continue;
+        action("Удалить", () => {
+            panel("Удалить анализ?", "«" + label + "» будет удалён из истории. Отменить это действие нельзя.");
+            action("Отмена", () => withAccess(historyPanel, user.id));
+            action("Удалить", () => withAccess(async (client, account, current) => {
+                panel("История анализов", "Удаляем запись…");
+                await client.request("/delete/" + id, { method: "DELETE" });
+                current.throwIfAborted();
+                await withAccess(historyPanel, account.id);
+            }, user.id), true);
+        }, false, item);
+    }
+    action("Новый анализ", startAnalysis, true);
+}
+
+function startAnalysis() {
+    withAccess((api, user) => filePanel(user.id));
+}
+
+document.querySelectorAll("[data-account]").forEach((button) => {
+    button.addEventListener("click", () => withAccess(historyPanel));
+});
+document.querySelectorAll("[data-pick-file]").forEach((button) => {
+    button.addEventListener("click", startAnalysis);
+});
+document.querySelector("#open-graph").addEventListener("click", () => {
+    withAccess(() => location.assign(apiBase + "/graphs"));
 });
 
 dropZone.addEventListener("dragover", (event) => {
@@ -86,7 +252,8 @@ dropZone.addEventListener("dragleave", ({ relatedTarget }) => {
 dropZone.addEventListener("drop", (event) => {
     event.preventDefault();
     dropZone.classList.remove("upload__zone--dragover");
-    selectFile(event.dataTransfer.files);
+    const files = Array.from(event.dataTransfer.files);
+    if (files.length) withAccess((api, user) => filePanel(user.id, files));
 });
 
 const graphCanvas = document.querySelector(".graph__lines");
@@ -132,7 +299,7 @@ function drawGraph(activeNode) {
         graphContext.lineTo(...graphPoints[to]);
         graphContext.stroke();
     }
-    graphHint.textContent = graphNotes[activeNode] ?? "Наведите на узел, чтобы увидеть связи";
+    graphHint.textContent = graphNotes[activeNode] ?? "Выберите узел, чтобы увидеть связи";
 }
 
 graphButtons.forEach((button) => {
@@ -193,6 +360,7 @@ const knowledgeForm = document.querySelector(".search-form--knowledge");
 const knowledgeQuery = document.querySelector("#knowledge-query");
 const searchStatus = document.querySelector(".knowledge__status");
 const actList = document.querySelector(".knowledge__list");
+const resetSearch = document.querySelector("#reset-search");
 const acts = Array.from(document.querySelectorAll("[data-act]"));
 const filters = Array.from(document.querySelectorAll("[data-category]"));
 let activeCategory = "all";
@@ -206,15 +374,15 @@ function filterActs() {
     let count = 0;
     for (const act of acts) {
         const matchesCategory = activeCategory === "all" || act.dataset.act === activeCategory;
-        const text = normalize(act.textContent);
+        const text = normalize(act.textContent + " " + act.dataset.keywords);
         const visible = matchesCategory && tokens.every((token) => text.includes(token));
         act.hidden = !visible;
         count += Number(visible);
     }
-    searchStatus.hidden = false;
-    actList.hidden = false;
+    actList.hidden = !count;
     const showAllExamples = activeCategory === "all" && !tokens.length;
-    if (showAllExamples) searchStatus.textContent = "Примеры нормативных актов";
+    resetSearch.hidden = activeCategory === "all" && !knowledgeQuery.value;
+    if (showAllExamples) searchStatus.textContent = "Документов в подборке — " + count;
     else if (count) searchStatus.textContent = `Найдено документов — ${count}`;
     else searchStatus.textContent = "Ничего не найдено. Проверьте запрос или выберите другую категорию.";
 }
@@ -228,7 +396,19 @@ function selectCategory(category) {
 }
 
 filters.forEach((filter) => filter.addEventListener("click", () => selectCategory(filter.dataset.category)));
-knowledgeQuery.addEventListener("input", filterActs);
+knowledgeQuery.addEventListener("input", () => {
+    headerQuery.value = knowledgeQuery.value;
+    filterActs();
+});
+resetSearch.addEventListener("click", () => {
+    knowledgeQuery.value = headerQuery.value = "";
+    selectCategory("all");
+    knowledgeQuery.focus();
+});
+document.querySelector(".search-shortcut").addEventListener("click", () => {
+    knowledgeQuery.focus({ preventScroll: true });
+});
+filterActs();
 knowledgeForm.addEventListener("submit", (event) => event.preventDefault());
 headerForm.addEventListener("submit", (event) => {
     event.preventDefault();

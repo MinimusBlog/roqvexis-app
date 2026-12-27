@@ -32,7 +32,7 @@
     text-decoration: none;
     white-space: nowrap;
 }
-.nav__link--account { font-size: 16px; }
+.nav__link--account { padding: 0; border: 0; background: transparent; font-size: 16px; }
 .nav__link:hover, .nav__link--active { color: var(--text-color); }
 .nav__link--active {
     text-decoration: underline;
@@ -140,4 +140,8 @@
     .header .nav__link {
         font-size: 13.5px;
     }
+}
+@media (max-width: 22rem) {
+    .header .nav__link--account { display: none; }
+    .header .nav__list { column-gap: 16px; }
 }
