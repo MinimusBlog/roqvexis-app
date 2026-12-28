@@ -39,8 +39,9 @@ const statusLine = document.querySelector("#workspace-status");
 const content = document.querySelector("#workspace-content");
 const actions = document.querySelector(".workspace__actions");
 const dropZone = document.querySelector(".upload__zone");
-const offline = location.protocol === "file:";
-const apiBase = offline || location.hostname.endsWith(".github.io") ? "https://roqvexis.ru" : "";
+// Pages and the standalone preview have no first-party session or API.
+const publicLanding = location.protocol === "file:" || location.hostname.endsWith(".github.io");
+const workspaceUrl = "https://roqvexis.ru/";
 let operation;
 
 function closeWorkspace() {
@@ -77,8 +78,21 @@ function action(label, callback, primary = false, parent = actions) {
     return button;
 }
 
+function openWorkspace(heading, message) {
+    panel(heading, message);
+    action("Остаться на сайте", closeWorkspace);
+    const link = document.createElement("a");
+    link.className = "button button--primary";
+    // Let the server route the existing session. Visiting /login directly clears it.
+    link.href = workspaceUrl;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = "Перейти на roqvexis.ru ↗";
+    actions.append(link);
+}
+
 function redirectPrompt(guest, signal) {
-    const target = apiBase + (guest ? "/login" : "/payment");
+    const target = guest ? "/login" : "/payment";
     panel(guest ? "Войдите в Roqvexis" : "Нужна подписка", guest
         ? "Вы не авторизованы или сессия истекла. Через несколько секунд откроется страница входа и регистрации."
         : "У вас нет действующей подписки. Через несколько секунд откроется страница оплаты.");
@@ -97,13 +111,7 @@ async function withAccess(task, owner, processing = false) {
     operation?.abort();
     operation = new AbortController();
     const { signal } = operation;
-    if (offline) {
-        panel("Войдите в Roqvexis", "В локальной копии нет доступа к аккаунту. Для работы с документами откройте сайт Roqvexis.");
-        action("Закрыть", closeWorkspace);
-        action("Открыть сайт", () => location.assign(apiBase), true);
-        return;
-    }
-    const api = createApi(apiBase, signal);
+    const api = createApi("", signal);
     let checking = true;
     panel("Проверяем доступ", "Проверяем сессию и подписку…");
     try {
@@ -126,8 +134,7 @@ async function withAccess(task, owner, processing = false) {
             processing && !checking ? "Проверьте историю анализов перед повторной отправкой документов."
                 : "Сервис сейчас недоступен. Проверьте соединение и попробуйте ещё раз.");
         action("Закрыть", closeWorkspace);
-        if (apiBase) action("Открыть Roqvexis", () => location.assign(apiBase), true);
-        else if (checking) action("Повторить", () => withAccess(task, owner, processing), true);
+        if (checking) action("Повторить", () => withAccess(task, owner, processing), true);
         else action("Открыть историю", () => withAccess(historyPanel), true);
     }
 }
@@ -223,21 +230,43 @@ async function historyPanel(api, user, signal) {
             }, user.id), true);
         }, false, item);
     }
-    action("Новый анализ", startAnalysis, true);
+    action("Новый анализ", () => startAnalysis(), true);
 }
 
-function startAnalysis() {
-    withAccess((api, user) => filePanel(user.id));
+function startAnalysis(files = []) {
+    if (publicLanding) {
+        openWorkspace("Сравнение документов", files.length
+            ? "Файлы остались на устройстве. Откройте личный кабинет и выберите их там ещё раз."
+            : "Откройте личный кабинет на roqvexis.ru и выберите два документа. Для анализа нужна действующая подписка.");
+        return;
+    }
+    withAccess((api, user) => filePanel(user.id, files));
+}
+
+if (publicLanding) {
+    document.querySelector(".upload__prompt").textContent = "Сравните два файла в личном кабинете";
+    document.querySelector(".upload__hint").textContent = "Выберите их на roqvexis.ru, до 50 МБ каждый";
+    dropZone.querySelector("[data-pick-file]").textContent = "К сравнению ↗";
 }
 
 document.querySelectorAll("[data-account]").forEach((button) => {
-    button.addEventListener("click", () => withAccess(historyPanel));
+    button.addEventListener("click", () => {
+        if (publicLanding) {
+            openWorkspace("Личный кабинет", "Вход, регистрация и история анализов доступны на основном сайте Roqvexis.");
+        } else {
+            withAccess(historyPanel);
+        }
+    });
 });
 document.querySelectorAll("[data-pick-file]").forEach((button) => {
-    button.addEventListener("click", startAnalysis);
+    button.addEventListener("click", () => startAnalysis());
 });
 document.querySelector("#open-graph").addEventListener("click", () => {
-    withAccess(() => location.assign(apiBase + "/graphs"));
+    if (publicLanding) {
+        openWorkspace("Граф документа", "На этой странице показан пример. Чтобы открыть граф своего документа, перейдите в личный кабинет.");
+    } else {
+        withAccess(() => location.assign("/graphs"));
+    }
 });
 
 dropZone.addEventListener("dragover", (event) => {
@@ -253,7 +282,7 @@ dropZone.addEventListener("drop", (event) => {
     event.preventDefault();
     dropZone.classList.remove("upload__zone--dragover");
     const files = Array.from(event.dataTransfer.files);
-    if (files.length) withAccess((api, user) => filePanel(user.id, files));
+    if (files.length) startAnalysis(files);
 });
 
 const graphCanvas = document.querySelector(".graph__lines");
@@ -405,8 +434,19 @@ resetSearch.addEventListener("click", () => {
     selectCategory("all");
     knowledgeQuery.focus();
 });
-document.querySelector(".search-shortcut").addEventListener("click", () => {
+function focusKnowledgeSearch() {
+    // Native fragment navigation would move focus back to the section.
+    if (location.hash !== "#knowledge") {
+        history.pushState(null, "", "#knowledge");
+        syncNavigation();
+    }
     knowledgeQuery.focus({ preventScroll: true });
+    knowledge.scrollIntoView({ block: "start" });
+}
+document.querySelector(".search-shortcut").addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    focusKnowledgeSearch();
 });
 filterActs();
 knowledgeForm.addEventListener("submit", (event) => event.preventDefault());
@@ -414,9 +454,7 @@ headerForm.addEventListener("submit", (event) => {
     event.preventDefault();
     knowledgeQuery.value = headerQuery.value;
     selectCategory("all");
-    if (location.hash !== "#knowledge") location.hash = "knowledge";
-    else knowledge.scrollIntoView();
-    knowledgeQuery.focus({ preventScroll: true });
+    focusKnowledgeSearch();
 });
 
 const pageLinks = document.querySelectorAll(".header .nav__link[href^='#']");
