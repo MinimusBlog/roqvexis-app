@@ -190,6 +190,11 @@ body:has(.workspace[open]) { overflow: hidden; }
 }
 .graph__node--document { --node-color: var(--graph-document); }
 .graph__node--conflict { --node-color: var(--graph-conflict); }
+.graph__node--muted::before { opacity: .4; }
+@media (prefers-reduced-motion: no-preference) {
+    .graph__node::before { transition: opacity .16s, transform .16s, box-shadow .16s; }
+    .graph__node[aria-pressed="true"]::before { transform: scale(1.13); }
+}
 .graph__node span {
     position: absolute;
     left: 36px;

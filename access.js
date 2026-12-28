@@ -20,7 +20,7 @@ function createApi(base, signal) {
             throw new AccessError("guest");
         }
         if (response.status === 402) throw new AccessError("unpaid");
-        if (!response.ok || response.headers.get("content-type")?.includes("text/html")) {
+        if (!response.ok || /(?:text\/html|application\/xhtml\+xml)/i.test(response.headers.get("content-type"))) {
             throw new Error("Unexpected response from " + path);
         }
         return response;
@@ -54,4 +54,19 @@ function checkFiles(files) {
         if (file.size > 50_000_000) return "Размер каждого файла не должен превышать 50 МБ.";
     }
     return "";
+}
+
+// Two files from different folders can have the same name and timestamp.
+// Compare bytes in bounded chunks only when both files look like duplicates.
+async function sameDocument([first, second], signal) {
+    if (!second || first.name !== second.name || first.size !== second.size) return false;
+    if (first === second) return true;
+    const chunk = 256 * 1024;
+    for (let offset = 0; offset < first.size; offset += chunk) {
+        signal.throwIfAborted();
+        const [left, right] = await Promise.all([first, second].map(async file =>
+            new Uint8Array(await file.slice(offset, offset + chunk).arrayBuffer())));
+        if (left.some((byte, i) => byte !== right[i])) return false;
+    }
+    return true;
 }

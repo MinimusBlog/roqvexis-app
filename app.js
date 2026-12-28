@@ -1,31 +1,3 @@
-const root = document.documentElement;
-const themeButton = document.querySelector(".theme-toggle");
-let theme = "light";
-
-try {
-    if (localStorage.getItem("roqvexis-theme") === "dark") theme = "dark";
-} catch {
-    // The preference applies to this page when browser storage is disabled.
-}
-
-function applyTheme() {
-    root.dataset.theme = theme;
-    themeButton.setAttribute("aria-pressed", String(theme === "dark"));
-}
-
-themeButton.addEventListener("click", () => {
-    theme = theme === "dark" ? "light" : "dark";
-    applyTheme();
-
-    try {
-        localStorage.setItem("roqvexis-theme", theme);
-    } catch {
-        // This browser does not allow access to local storage.
-    }
-});
-
-applyTheme();
-
 const palette = getComputedStyle(root);
 const chartBlue = palette.getPropertyValue("--chart-blue").trim();
 const chartLightBlue = palette.getPropertyValue("--chart-light-blue").trim();
@@ -149,15 +121,30 @@ function row(label) {
     return item;
 }
 
-function filePanel(owner, selected = []) {
+async function filePanel(owner, selected = [], signal = operation.signal) {
+    if (signal.aborted) return;
     const invalid = checkFiles(selected);
-    const files = invalid ? [] : selected;
-    panel("Новый анализ", invalid || (files.length === 2
+    let files = invalid ? [] : selected;
+    let warning = invalid;
+    if (files.length === 2) {
+        panel("Новый анализ", "Проверяем документы…");
+        try {
+            if (await sameDocument(files, signal)) {
+                warning = "Этот документ уже выбран. Добавьте другой файл.";
+                files = files.slice(0, 1);
+            }
+        } catch {
+            warning = "Не удалось прочитать документы. Выберите их ещё раз.";
+            files = [];
+        }
+        if (signal.aborted) return;
+    }
+    panel("Новый анализ", warning || (files.length === 2
         ? "Проверьте выбранные файлы. Они будут отправлены на сервер после нажатия «Сравнить»."
         : "Выберите два документа в формате PDF, DOC, DOCX или TXT до 50 МБ каждый."));
     files.forEach((file, i) => {
         const item = row(file.name);
-        action("Убрать", () => filePanel(owner, files.filter((_, n) => n !== i)), false, item)
+        action("Убрать", () => filePanel(owner, files.filter((_, n) => n !== i), signal), false, item)
             .setAttribute("aria-label", "Убрать " + file.name);
     });
     if (files.length === 2) {
@@ -173,11 +160,12 @@ function filePanel(owner, selected = []) {
     input.multiple = !files.length;
     input.accept = ".pdf,.doc,.docx,.txt";
     input.addEventListener("change", () => {
+        if (signal.aborted || !input.isConnected || !input.files.length) return;
         const next = files.concat(Array.from(input.files));
         const error = checkFiles(next);
         input.value = "";
         if (error) statusLine.textContent = error;
-        else filePanel(owner, next);
+        else filePanel(owner, next, signal);
     });
     content.append(input);
     action(files.length ? "Добавить второй файл" : "Выбрать файлы", () => input.click(), true);
@@ -214,7 +202,7 @@ async function historyPanel(api, user, signal) {
     panel("Личный кабинет", records.length ? "История анализов" : "У вас пока нет анализов.");
     for (const record of records) {
         const id = record?.request_id ?? record?.id;
-        const valid = /^\d+$/.test(String(id));
+        const valid = (Number.isSafeInteger(id) && id >= 0) || (typeof id === "string" && /^\d+$/.test(id));
         const name = record?.title || [record?.file1, record?.file2].filter(Boolean).join(" и ");
         const label = name || (valid ? "Анализ №" + id : "Анализ");
         const item = row(label);
@@ -240,7 +228,7 @@ function startAnalysis(files = []) {
             : "Откройте личный кабинет на roqvexis.ru и выберите два документа. Для анализа нужна действующая подписка.");
         return;
     }
-    withAccess((api, user) => filePanel(user.id, files));
+    withAccess((api, user, signal) => filePanel(user.id, files, signal));
 }
 
 if (publicLanding) {
@@ -269,6 +257,17 @@ document.querySelector("#open-graph").addEventListener("click", () => {
     }
 });
 
+// Dropping outside the target must not navigate away and discard an open analysis.
+for (const type of ["dragover", "drop"]) {
+    window.addEventListener(type, event => {
+        if (!event.dataTransfer?.types.includes("Files")) return;
+        event.preventDefault();
+        if (!dropZone.contains(event.target)) {
+            event.dataTransfer.dropEffect = "none";
+            dropZone.classList.remove("upload__zone--dragover");
+        }
+    });
+}
 dropZone.addEventListener("dragover", (event) => {
     if (!event.dataTransfer.types.includes("Files")) return;
     event.preventDefault();
@@ -282,7 +281,7 @@ dropZone.addEventListener("drop", (event) => {
     event.preventDefault();
     dropZone.classList.remove("upload__zone--dragover");
     const files = Array.from(event.dataTransfer.files);
-    if (files.length) startAnalysis(files);
+    if (files.length && !dialog.open) startAnalysis(files);
 });
 
 const graphCanvas = document.querySelector(".graph__lines");
@@ -306,20 +305,25 @@ const graphEdges = [
 ];
 const graphNotes = {
     civil: "Статья 421 связана с договором и пунктом 3.1.",
-    law: "Статья 450 связана с договором и пунктом 6.4.",
+    law: "Статья 450 регулирует изменение и расторжение договора. Сверьте с ней пункт 6.4.",
     contract: "Договор связан с двумя статьями ГК РФ и двумя пунктами.",
     clause: "Пункт 3.1 связан с договором и статьёй 421.",
-    conflict: "Пункт 6.4 связан с договором и статьёй 450.",
+    conflict: "Возможное противоречие между пунктом 6.4 и статьёй 450 ГК РФ. Проверьте условия расторжения.",
 };
 let selectedNode = null;
 
 function drawGraph(activeNode) {
     graphContext.clearRect(0, 0, graphCanvas.width, graphCanvas.height);
+    const connected = new Set();
     for (const [from, to] of graphEdges) {
         const related = activeNode === from || activeNode === to;
+        if (related) {
+            connected.add(from);
+            connected.add(to);
+        }
         const conflict = from === "law" && to === "conflict";
         const edgeColor = conflict ? graphConflict : graphEdge;
-        graphContext.strokeStyle = related ? graphHighlight : edgeColor;
+        graphContext.strokeStyle = related && !conflict ? graphHighlight : edgeColor;
         graphContext.globalAlpha = activeNode && !related ? 0.32 : 1;
         graphContext.lineWidth = related ? 2.5 : 1.35;
         graphContext.setLineDash(conflict ? [2, 4] : []);
@@ -327,6 +331,9 @@ function drawGraph(activeNode) {
         graphContext.moveTo(...graphPoints[from]);
         graphContext.lineTo(...graphPoints[to]);
         graphContext.stroke();
+    }
+    for (const button of graphButtons) {
+        button.classList.toggle("graph__node--muted", Boolean(activeNode) && !connected.has(button.dataset.node));
     }
     graphHint.textContent = graphNotes[activeNode] ?? "Выберите узел, чтобы увидеть связи";
 }
@@ -337,6 +344,12 @@ graphButtons.forEach((button) => {
     button.addEventListener("pointerleave", () => drawGraph(selectedNode));
     button.addEventListener("focus", () => drawGraph(node));
     button.addEventListener("blur", () => drawGraph(selectedNode));
+    button.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        selectedNode = null;
+        graphButtons.forEach(other => other.setAttribute("aria-pressed", "false"));
+        drawGraph(null);
+    });
     button.addEventListener("click", () => {
         selectedNode = selectedNode === node ? null : node;
         graphButtons.forEach((other) => {
